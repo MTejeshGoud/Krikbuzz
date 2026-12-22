@@ -20,6 +20,19 @@ export const attachWebSocketServer = (httpServer) => {
     perMessageDeflate: false,
   });
 
+  const handleChatMessage = (chatEvent) => {
+  for (const client of wss.clients) {
+    if (
+      client.readyState === WebSocket.OPEN &&
+      client.matchId === chatEvent.matchId
+    ) {
+      client.send(JSON.stringify(chatEvent));
+    }
+  }
+};
+
+eventBus.on("chat:message", handleChatMessage);
+
   // Handle incoming connections.
   httpServer.on("upgrade", async (request, socket, head) => {
     try {
@@ -233,8 +246,9 @@ export const attachWebSocketServer = (httpServer) => {
   eventBus.on("ball:recorded", broadcastBall);
 
   httpServer.on("close", () => {
-    eventBus.off("ball:recorded", broadcastBall);
-  });
+  eventBus.off("ball:recorded", handleBallRecorded);
+  eventBus.off("chat:message", handleChatMessage);
+});
 
   console.log("WebSocket server initialized at /ws");
 

@@ -226,27 +226,46 @@ export const fetchScorecard = async (req, res) => {
   }
 };
 
+
 export const fetchBalls = async (req, res) => {
   try {
-    const { inningsId } = req.query;
+    const matchId = req.params.matchId;
+    const sinceParam = req.query.since ?? "0";
 
-    if (!/^[1-9]\d*$/.test(String(inningsId || ""))) {
+    if (
+      !/^[1-9]\d*$/.test(matchId) ||
+      !/^\d+$/.test(String(sinceParam))
+    ) {
       return res.status(400).json({
-        error: "A valid inningsId is required",
+        error: "Invalid match ID or sequence number",
       });
     }
 
-    const balls = await getBalls(
-      req.params.matchId,
-      inningsId
+    const since = Number(sinceParam);
+
+    if (!Number.isSafeInteger(since)) {
+      return res.status(400).json({
+        error: "Invalid sequence number",
+      });
+    }
+
+    const balls = await getBallsAfterSeq(
+      matchId,
+      since
     );
 
     return res.status(200).json({
+      matchId: Number(matchId),
+      since,
       count: balls.length,
       balls,
     });
 
   } catch (error) {
-    return handleError(res, error, "Failed to retrieve balls");
+    console.error("Fetch balls error:", error);
+
+    return res.status(500).json({
+      error: "Failed to retrieve ball history",
+    });
   }
 };
