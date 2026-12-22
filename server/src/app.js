@@ -4,6 +4,7 @@ import cors from "cors";
 import helmet from "helmet";
 
 import authRoutes from "./routes/auth.routes.js";
+import matchRoutes from "./routes/match.routes.js";
 
 const app = express();
 
@@ -15,17 +16,15 @@ app.use(cors({
 
 app.use(express.json({ limit: "10kb" }));
 
-// Health check
 app.get("/api/health", (req, res) => {
   res.status(200).json({
     status: "ok",
   });
 });
 
-// Authentication routes
 app.use("/api/auth", authRoutes);
+app.use("/api/matches", matchRoutes);
 
-// Unknown API endpoint
 app.use("/api", (req, res) => {
   res.status(404).json({
     error: "API endpoint not found",
