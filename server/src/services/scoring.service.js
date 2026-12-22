@@ -1,5 +1,6 @@
 
 import { pool } from "../config/database.js";
+import { eventBus } from "../realtime/eventBus.js";
 
 const WICKET_TYPES = [
   "bowled",
@@ -267,10 +268,20 @@ export const recordBall = async ({
 
     await client.query("COMMIT");
 
-    return {
-      ball: ballResult.rows[0],
-      innings: updatedResult.rows[0],
-    };
+const response = {
+  ball: ballResult.rows[0],
+  innings: updatedResult.rows[0],
+};
+
+// Publish only after the database transaction commits.
+eventBus.emit("ball:recorded", {
+  matchId: Number(matchId),
+  seq: Number(response.ball.seq),
+  ball: response.ball,
+  innings: response.innings,
+});
+
+return response;
 
   } catch (error) {
     await client.query("ROLLBACK");

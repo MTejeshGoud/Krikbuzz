@@ -1,5 +1,6 @@
 
 import "dotenv/config";
+import http from "node:http";
 
 import app from "./app.js";
 import {
@@ -7,36 +8,48 @@ import {
   closeDatabase,
 } from "./config/database.js";
 
+import {
+  attachWebSocketServer,
+} from "./realtime/websocket.js";
+
 const PORT = process.env.PORT || 5000;
 
-let server;
+const httpServer = http.createServer(app);
+
+attachWebSocketServer(httpServer);
 
 const startServer = async () => {
   try {
     await connectDatabase();
 
-    server = app.listen(PORT, () => {
+    httpServer.listen(PORT, () => {
       console.log(`Krikbuzz API running on port ${PORT}`);
       console.log(`Health: http://localhost:${PORT}/api/health`);
+      console.log(`WebSocket: ws://localhost:${PORT}/ws`);
     });
+
   } catch (error) {
-    console.error("Startup failed:", error.message);
+    console.error("Server startup failed:", error);
     process.exit(1);
   }
 };
 
-const shutdown = async () => {
-  console.log("Shutting down...");
+const shutdown = async (signal) => {
+  console.log(`${signal} received. Shutting down...`);
 
-  if (server) {
-    server.close();
-  }
+  httpServer.close(async () => {
+    await closeDatabase();
+    process.exit(0);
+  });
 
-  await closeDatabase();
-  process.exit(0);
+  // Avoid waiting indefinitely for open connections.
+  setTimeout(() => {
+    console.error("Forced shutdown");
+    process.exit(1);
+  }, 10000).unref();
 };
 
-process.on("SIGINT", shutdown);
-process.on("SIGTERM", shutdown);
+process.on("SIGINT", () => shutdown("SIGINT"));
+process.on("SIGTERM", () => shutdown("SIGTERM"));
 
 startServer();
