@@ -7,6 +7,7 @@ import authRoutes from "./routes/auth.routes.js";
 import matchRoutes from "./routes/match.routes.js";
 import scoringRoutes from "./routes/scoring.routes.js";
 import predictionRoutes from "./routes/prediction.routes.js";
+import leaderboardRoutes from "./routes/leaderboard.routes.js";
 
 const app = express();
 
@@ -28,6 +29,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/matches", matchRoutes);
 app.use("/api/matches", scoringRoutes);
 app.use("/api/matches", predictionRoutes);
+app.use("/api/matches", leaderboardRoutes);
 
 
 app.use("/api", (req, res) => {

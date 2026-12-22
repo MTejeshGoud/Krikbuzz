@@ -1,9 +1,8 @@
 
 import { pool } from "../config/database.js";
 import { eventBus } from "../realtime/eventBus.js";
-import {
-  getBallsAfterSeq,
-} from "../services/replay.service.js";
+import { scoreCompletedOvers } from "./prediction-scoring.service.js";
+
 
 const WICKET_TYPES = [
   "bowled",
@@ -108,6 +107,24 @@ export const createInnings = async ({
     }
 
     await client.query("COMMIT");
+    try {
+  const scoringResult = await scoreCompletedOvers(
+    response.innings.id
+  );
+
+  if (scoringResult.newlyScored > 0) {
+    console.log(
+      `Prediction scoring completed: ${scoringResult.newlyScored} new scores`
+    );
+  }
+} catch (scoringError) {
+  // The ball is already committed. Do not report the ball
+  // as failed just because prediction scoring encountered an error.
+  console.error(
+    "Prediction scoring failed:",
+    scoringError.message
+  );
+}
 
     return result.rows[0];
 
