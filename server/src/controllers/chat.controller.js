@@ -4,6 +4,8 @@ import {
   getChatMessages,
 } from "../services/chat.service.js";
 
+import { moderateMessage } from "../services/moderation.service.js";
+
 const isValidMatchId = (value) =>
   /^\d+$/.test(String(value)) &&
   Number.isSafeInteger(Number(value)) &&
@@ -28,20 +30,57 @@ export const sendChatMessage = async (req, res) => {
 
     const trimmedMessage = message.trim();
 
-    if (trimmedMessage.length < 1 || trimmedMessage.length > 1000) {
+    if (
+      trimmedMessage.length < 1 ||
+      trimmedMessage.length > 1000
+    ) {
       return res.status(400).json({
         error: "Message must contain between 1 and 1000 characters",
       });
     }
 
+    // Step 1: Run AI moderation before publishing the message.
+    let moderation;
+
+    try {
+      moderation = await moderateMessage(trimmedMessage);
+    } catch (moderationError) {
+      console.error(
+        "Gemini moderation failed:",
+        moderationError.message
+      );
+
+      // Fail closed: never publish a message when moderation
+      // cannot make a reliable decision.
+      return res.status(503).json({
+        error: "Chat moderation is temporarily unavailable",
+        message: "Please try again later",
+      });
+    }
+
+    // Step 2: Persist the moderation decision.
     const savedMessage = await createChatMessage({
       userId: req.user.id,
       matchId: Number(matchId),
       message: trimmedMessage,
+      moderation,
     });
 
+    // Step 3: Return 422 for rejected messages.
+    if (!moderation.approved) {
+      return res.status(422).json({
+        error: "Message rejected by AI moderation",
+        moderation: {
+          status: "rejected",
+          category: moderation.category,
+          reason: moderation.reason,
+        },
+        messageId: savedMessage.id,
+      });
+    }
+
     return res.status(201).json({
-      message: "Chat message sent successfully",
+      message: "Chat message approved and sent successfully",
       chatMessage: savedMessage,
     });
   } catch (error) {

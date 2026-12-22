@@ -6,8 +6,8 @@ export const createChatMessage = async ({
   userId,
   matchId,
   message,
+  moderation,
 }) => {
-  // Confirm that the match exists.
   const matchResult = await pool.query(
     `SELECT id FROM matches WHERE id = $1`,
     [matchId]
@@ -19,42 +19,56 @@ export const createChatMessage = async ({
     throw error;
   }
 
-  const insertResult = await pool.query(
+  const moderationStatus = moderation.approved
+    ? "approved"
+    : "rejected";
+
+  const result = await pool.query(
     `INSERT INTO chat_messages (
        user_id,
        match_id,
        message,
-       moderation_status
+       moderation_status,
+       moderation_reason,
+       moderated_at
      )
-     VALUES ($1, $2, $3, 'approved')
-     RETURNING id, user_id, match_id, message,
-               moderation_status, created_at`,
-    [userId, matchId, message]
+     VALUES ($1, $2, $3, $4, $5, NOW())
+     RETURNING
+       id,
+       user_id,
+       match_id,
+       message,
+       moderation_status,
+       moderation_reason,
+       moderated_at,
+       created_at`,
+    [
+      userId,
+      matchId,
+      message,
+      moderationStatus,
+      moderation.reason,
+    ]
   );
 
-  const messageResult = await pool.query(
-    `SELECT
-       cm.id,
-       cm.user_id,
-       cm.match_id,
-       cm.message,
-       cm.moderation_status,
-       cm.created_at,
-       u.username
-     FROM chat_messages cm
-     JOIN users u ON u.id = cm.user_id
-     WHERE cm.id = $1`,
-    [insertResult.rows[0].id]
+  const chatMessage = result.rows[0];
+
+  const userResult = await pool.query(
+    `SELECT username FROM users WHERE id = $1`,
+    [userId]
   );
 
-  const chatMessage = messageResult.rows[0];
+  chatMessage.username = userResult.rows[0].username;
 
-  // Publish only after PostgreSQL has persisted the message.
-  eventBus.emit("chat:message", {
-    type: "chat_message",
-    matchId: Number(matchId),
-    message: chatMessage,
-  });
+  // Rejected messages are persisted for moderation auditing,
+  // but they must never reach other WebSocket clients.
+  if (moderation.approved) {
+    eventBus.emit("chat:message", {
+      type: "chat_message",
+      matchId: Number(matchId),
+      message: chatMessage,
+    });
+  }
 
   return chatMessage;
 };
@@ -91,6 +105,5 @@ export const getChatMessages = async ({
     [matchId, limit]
   );
 
-  // Return messages in chronological order for the chat UI.
   return result.rows.reverse();
 };
