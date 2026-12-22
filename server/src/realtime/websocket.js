@@ -248,9 +248,23 @@ eventBus.on("chat:message", handleChatMessage);
   httpServer.on("close", () => {
   eventBus.off("ball:recorded", handleBallRecorded);
   eventBus.off("chat:message", handleChatMessage);
+  eventBus.off("commentary:generated", handleCommentary);
 });
 
   console.log("WebSocket server initialized at /ws");
 
   return wss;
 };
+
+const handleCommentary = (commentaryEvent) => {
+  for (const client of wss.clients) {
+    if (
+      client.readyState === WebSocket.OPEN &&
+      client.matchId === commentaryEvent.matchId
+    ) {
+      client.send(JSON.stringify(commentaryEvent));
+    }
+  }
+};
+
+eventBus.on("commentary:generated", handleCommentary);

@@ -9,6 +9,7 @@ import scoringRoutes from "./routes/scoring.routes.js";
 import predictionRoutes from "./routes/prediction.routes.js";
 import leaderboardRoutes from "./routes/leaderboard.routes.js";
 import chatRoutes from "./routes/chat.routes.js";
+import commentaryRoutes from "./routes/commentary.routes.js";
 
 const app = express();
 
@@ -32,7 +33,7 @@ app.use("/api/matches", scoringRoutes);
 app.use("/api/matches", predictionRoutes);
 app.use("/api/matches", leaderboardRoutes);
 app.use("/api/matches", chatRoutes);
-
+app.use("/api/matches", commentaryRoutes);
 
 app.use("/api", (req, res) => {
   res.status(404).json({

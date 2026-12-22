@@ -12,6 +12,9 @@ import {
   attachWebSocketServer,
 } from "./realtime/websocket.js";
 
+import { startCommentaryWorker } from "./workers/commentary.worker.js";
+import { stopCommentaryWorker } from "./workers/commentary.worker.js";
+
 const PORT = process.env.PORT || 5000;
 
 const httpServer = http.createServer(app);
@@ -21,6 +24,8 @@ attachWebSocketServer(httpServer);
 const startServer = async () => {
   try {
     await connectDatabase();
+
+    startCommentaryWorker();
 
     httpServer.listen(PORT, () => {
       console.log(`Krikbuzz API running on port ${PORT}`);
@@ -36,7 +41,7 @@ const startServer = async () => {
 
 const shutdown = async (signal) => {
   console.log(`${signal} received. Shutting down...`);
-
+  stopCommentaryWorker();
   httpServer.close(async () => {
     await closeDatabase();
     process.exit(0);
