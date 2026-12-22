@@ -6,6 +6,8 @@ import helmet from "helmet";
 import authRoutes from "./routes/auth.routes.js";
 import matchRoutes from "./routes/match.routes.js";
 import scoringRoutes from "./routes/scoring.routes.js";
+import predictionRoutes from "./routes/prediction.routes.js";
+
 const app = express();
 
 app.use(helmet());
@@ -25,6 +27,8 @@ app.get("/api/health", (req, res) => {
 app.use("/api/auth", authRoutes);
 app.use("/api/matches", matchRoutes);
 app.use("/api/matches", scoringRoutes);
+app.use("/api/matches", predictionRoutes);
+
 
 app.use("/api", (req, res) => {
   res.status(404).json({
