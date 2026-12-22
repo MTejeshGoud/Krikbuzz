@@ -10,6 +10,7 @@ import predictionRoutes from "./routes/prediction.routes.js";
 import leaderboardRoutes from "./routes/leaderboard.routes.js";
 import chatRoutes from "./routes/chat.routes.js";
 import commentaryRoutes from "./routes/commentary.routes.js";
+import askMatchRoutes from "./routes/ask-match.routes.js";
 
 const app = express();
 
@@ -34,6 +35,7 @@ app.use("/api/matches", predictionRoutes);
 app.use("/api/matches", leaderboardRoutes);
 app.use("/api/matches", chatRoutes);
 app.use("/api/matches", commentaryRoutes);
+app.use("/api/matches", askMatchRoutes);
 
 app.use("/api", (req, res) => {
   res.status(404).json({
