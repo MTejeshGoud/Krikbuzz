@@ -20,26 +20,106 @@ export const attachWebSocketServer = (httpServer) => {
     perMessageDeflate: false,
   });
 
-  const handleChatMessage = (chatEvent) => {
-  for (const client of wss.clients) {
-    if (
-      client.readyState === WebSocket.OPEN &&
-      client.matchId === chatEvent.matchId
-    ) {
-      client.send(JSON.stringify(chatEvent));
+  // --------------------------------------------------
+  // 1. BROADCAST BALL EVENTS
+  // --------------------------------------------------
+
+  const broadcastBall = (payload) => {
+    for (const client of wss.clients) {
+      if (
+        client.readyState !== WebSocket.OPEN ||
+        Number(client.matchId) !== Number(payload.matchId)
+      ) {
+        continue;
+      }
+
+      const seq = Number(payload.seq);
+
+      // Ignore duplicate or older deliveries.
+      if (seq <= Number(client.lastSentSeq ?? 0)) {
+        continue;
+      }
+
+      // Buffer live events while historical replay is running.
+      if (client.replaying) {
+        client.pendingEvents.push(payload);
+        continue;
+      }
+
+      sendJson(client, {
+        type: "ball",
+        matchId: Number(payload.matchId),
+        seq,
+        ball: payload.ball,
+        innings: payload.innings,
+        replay: false,
+      });
+
+      client.lastSentSeq = seq;
     }
-  }
-};
+  };
 
-eventBus.on("chat:message", handleChatMessage);
+  // --------------------------------------------------
+  // 2. BROADCAST CHAT EVENTS
+  // --------------------------------------------------
 
-  // Handle incoming connections.
-  httpServer.on("upgrade", async (request, socket, head) => {
+  const broadcastChat = (chatEvent) => {
+    for (const client of wss.clients) {
+      if (
+        client.readyState === WebSocket.OPEN &&
+        Number(client.matchId) === Number(chatEvent.matchId)
+      ) {
+        sendJson(client, {
+          type: "chat",
+          matchId: Number(chatEvent.matchId),
+          message: chatEvent,
+        });
+      }
+    }
+  };
+
+  // --------------------------------------------------
+  // 3. BROADCAST COMMENTARY EVENTS
+  // --------------------------------------------------
+
+  const broadcastCommentary = (commentaryEvent) => {
+    for (const client of wss.clients) {
+      if (
+        client.readyState === WebSocket.OPEN &&
+        Number(client.matchId) === Number(commentaryEvent.matchId)
+      ) {
+        sendJson(client, {
+          type: "commentary",
+          matchId: Number(commentaryEvent.matchId),
+          commentary: commentaryEvent,
+        });
+      }
+    }
+  };
+
+  // --------------------------------------------------
+  // 4. REGISTER LOCAL AND REMOTE EVENT LISTENERS
+  // --------------------------------------------------
+
+  eventBus.on("ball:recorded", broadcastBall);
+  eventBus.on("cluster:ball:recorded", broadcastBall);
+
+  eventBus.on("chat:message", broadcastChat);
+  eventBus.on("cluster:chat:message", broadcastChat);
+
+  eventBus.on("commentary:generated", broadcastCommentary);
+  eventBus.on(
+    "cluster:commentary:generated",
+    broadcastCommentary
+  );
+
+  // --------------------------------------------------
+  // 5. HANDLE HTTP UPGRADE REQUESTS
+  // --------------------------------------------------
+
+  const handleUpgrade = async (request, socket, head) => {
     try {
-      const url = new URL(
-        request.url,
-        "http://localhost"
-      );
+      const url = new URL(request.url, "http://localhost");
 
       if (url.pathname !== "/ws") {
         socket.destroy();
@@ -65,13 +145,13 @@ eventBus.on("chat:message", handleChatMessage);
         return;
       }
 
-      // Verify that the match exists.
+      // Confirm that the requested match exists.
       const result = await pool.query(
         "SELECT id FROM matches WHERE id = $1",
         [matchId]
       );
 
-      if (result.rows.length === 0) {
+      if (result.rowCount === 0) {
         socket.destroy();
         return;
       }
@@ -90,181 +170,164 @@ eventBus.on("chat:message", handleChatMessage);
           );
         }
       );
-
     } catch (error) {
-      console.error("WebSocket upgrade error:", error);
+      console.error("WebSocket upgrade error:", error.message);
       socket.destroy();
     }
-  });
+  };
 
-  // Establish a viewer connection and replay missed events.
-  wss.on(
-    "connection",
-    async (ws, request, matchId, since) => {
-      ws.matchId = String(matchId);
-      ws.lastSentSeq = since;
+  httpServer.on("upgrade", handleUpgrade);
 
-      // Live events arriving during replay are buffered.
-      ws.replaying = true;
+  // --------------------------------------------------
+  // 6. ESTABLISH CONNECTION AND REPLAY MISSED BALLS
+  // --------------------------------------------------
+
+  const handleConnection = async (ws, request, matchId, since) => {
+    ws.matchId = String(matchId);
+    ws.lastSentSeq = since;
+    ws.replaying = true;
+    ws.pendingEvents = [];
+
+    console.log(
+      `Viewer connected to match ${matchId}, since ${since}`
+    );
+
+    // Attach handlers immediately, including during replay.
+    ws.on("message", () => {
+      // Viewer WebSockets cannot submit scoring events.
+    });
+
+    ws.on("close", () => {
       ws.pendingEvents = [];
 
       console.log(
-        `Viewer connected to match ${matchId}, since ${since}`
+        `Viewer disconnected from match ${matchId}`
+      );
+    });
+
+    ws.on("error", (error) => {
+      console.error("WebSocket error:", error.message);
+    });
+
+    sendJson(ws, {
+      type: "connected",
+      matchId: Number(matchId),
+      since,
+    });
+
+    try {
+      // Retrieve historical deliveries from PostgreSQL.
+      const missedBalls = await getMissedBalls(
+        matchId,
+        since
       );
 
-      sendJson(ws, {
-        type: "connected",
-        matchId: Number(matchId),
-        since,
-      });
+      if (ws.readyState !== WebSocket.OPEN) {
+        return;
+      }
 
-      try {
-        // Retrieve all missed balls.
-        const missedBalls = await getMissedBalls(
-          matchId,
-          since
-        );
-
+      // Send historical events in sequence order.
+      for (const event of missedBalls) {
         if (ws.readyState !== WebSocket.OPEN) {
           return;
         }
 
-        // Replay historical events in sequence.
-        for (const event of missedBalls) {
-          if (ws.readyState !== WebSocket.OPEN) {
-            return;
-          }
+        const seq = Number(event.seq);
 
-          if (event.seq <= ws.lastSentSeq) {
-            continue;
-          }
-
-          sendJson(ws, event);
-          ws.lastSentSeq = event.seq;
+        if (seq <= ws.lastSentSeq) {
+          continue;
         }
 
-        // Sort events that arrived during replay.
-        ws.pendingEvents.sort(
-          (a, b) => a.seq - b.seq
-        );
+        sendJson(ws, {
+          ...event,
+          replay: true,
+        });
 
-        // Deliver buffered events without duplicates.
-        for (const event of ws.pendingEvents) {
-          if (ws.readyState !== WebSocket.OPEN) {
-            return;
-          }
+        ws.lastSentSeq = seq;
+      }
 
-          if (event.seq <= ws.lastSentSeq) {
-            continue;
-          }
+      // Deliver live events that arrived during replay.
+      ws.pendingEvents.sort(
+        (a, b) => Number(a.seq) - Number(b.seq)
+      );
 
-          sendJson(ws, {
-            type: "ball",
-            matchId: event.matchId,
-            seq: event.seq,
-            ball: event.ball,
-            innings: event.innings,
-            replay: false,
-          });
-
-          ws.lastSentSeq = event.seq;
+      for (const event of ws.pendingEvents) {
+        if (ws.readyState !== WebSocket.OPEN) {
+          return;
         }
 
-        ws.pendingEvents = [];
-        ws.replaying = false;
+        const seq = Number(event.seq);
+
+        if (seq <= ws.lastSentSeq) {
+          continue;
+        }
 
         sendJson(ws, {
-          type: "replay_complete",
-          matchId: Number(matchId),
-          lastSeq: ws.lastSentSeq,
+          type: "ball",
+          matchId: Number(event.matchId),
+          seq,
+          ball: event.ball,
+          innings: event.innings,
+          replay: false,
         });
 
-      } catch (error) {
-        console.error("Replay error:", error);
-
-        sendJson(ws, {
-          type: "error",
-          message: "Unable to replay missed deliveries",
-        });
-
-        ws.close(1011, "Replay failed");
-        return;
+        ws.lastSentSeq = seq;
       }
 
-      ws.on("message", () => {
-        // Scoring is not allowed through viewer WebSockets.
+      ws.pendingEvents = [];
+      ws.replaying = false;
+
+      sendJson(ws, {
+        type: "replay_complete",
+        matchId: Number(matchId),
+        lastSeq: ws.lastSentSeq,
       });
 
-      ws.on("close", () => {
-        ws.pendingEvents = [];
+    } catch (error) {
+      console.error("Replay error:", error.message);
 
-        console.log(
-          `Viewer disconnected from match ${matchId}`
-        );
+      sendJson(ws, {
+        type: "error",
+        message: "Unable to replay missed deliveries",
       });
 
-      ws.on("error", (error) => {
-        console.error("WebSocket error:", error.message);
-      });
-    }
-  );
-
-  // Broadcast newly committed deliveries.
-  const broadcastBall = (event) => {
-    for (const client of wss.clients) {
-      if (
-        client.readyState !== WebSocket.OPEN ||
-        client.matchId !== String(event.matchId)
-      ) {
-        continue;
-      }
-
-      // Buffer while historical events are replayed.
-      if (client.replaying) {
-        client.pendingEvents.push(event);
-        continue;
-      }
-
-      // Ignore events already delivered.
-      if (event.seq <= client.lastSentSeq) {
-        continue;
-      }
-
-      sendJson(client, {
-        type: "ball",
-        matchId: event.matchId,
-        seq: event.seq,
-        ball: event.ball,
-        innings: event.innings,
-        replay: false,
-      });
-
-      client.lastSentSeq = event.seq;
+      ws.close(1011, "Replay failed");
     }
   };
 
-  eventBus.on("ball:recorded", broadcastBall);
+  wss.on("connection", handleConnection);
 
-  httpServer.on("close", () => {
-  eventBus.off("ball:recorded", handleBallRecorded);
-  eventBus.off("chat:message", handleChatMessage);
-  eventBus.off("commentary:generated", handleCommentary);
-});
+  // --------------------------------------------------
+  // 7. CLEANUP
+  // --------------------------------------------------
+
+  const cleanup = () => {
+    httpServer.off("upgrade", handleUpgrade);
+
+    wss.off("connection", handleConnection);
+
+    eventBus.off("ball:recorded", broadcastBall);
+    eventBus.off("cluster:ball:recorded", broadcastBall);
+
+    eventBus.off("chat:message", broadcastChat);
+    eventBus.off("cluster:chat:message", broadcastChat);
+
+    eventBus.off("commentary:generated", broadcastCommentary);
+    eventBus.off(
+      "cluster:commentary:generated",
+      broadcastCommentary
+    );
+
+    for (const client of wss.clients) {
+      client.close(1001, "Server shutting down");
+    }
+
+    console.log("WebSocket event listeners cleaned up");
+  };
+
+  httpServer.once("close", cleanup);
 
   console.log("WebSocket server initialized at /ws");
 
   return wss;
 };
-
-const handleCommentary = (commentaryEvent) => {
-  for (const client of wss.clients) {
-    if (
-      client.readyState === WebSocket.OPEN &&
-      client.matchId === commentaryEvent.matchId
-    ) {
-      client.send(JSON.stringify(commentaryEvent));
-    }
-  }
-};
-
-eventBus.on("commentary:generated", handleCommentary);

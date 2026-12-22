@@ -14,6 +14,7 @@ import {
 
 import { startCommentaryWorker } from "./workers/commentary.worker.js";
 import { stopCommentaryWorker } from "./workers/commentary.worker.js";
+import { startRedis, stopRedis } from "./config/redis.js";
 
 const PORT = process.env.PORT || 5000;
 
@@ -25,6 +26,8 @@ const startServer = async () => {
   try {
     await connectDatabase();
 
+    await startRedis();
+
     startCommentaryWorker();
 
     httpServer.listen(PORT, () => {
@@ -32,7 +35,6 @@ const startServer = async () => {
       console.log(`Health: http://localhost:${PORT}/api/health`);
       console.log(`WebSocket: ws://localhost:${PORT}/ws`);
     });
-
   } catch (error) {
     console.error("Server startup failed:", error);
     process.exit(1);
@@ -41,19 +43,20 @@ const startServer = async () => {
 
 const shutdown = async (signal) => {
   console.log(`${signal} received. Shutting down...`);
+
   stopCommentaryWorker();
+
   httpServer.close(async () => {
+    await stopRedis();
     await closeDatabase();
     process.exit(0);
   });
 
-  // Avoid waiting indefinitely for open connections.
   setTimeout(() => {
     console.error("Forced shutdown");
     process.exit(1);
   }, 10000).unref();
 };
-
 process.on("SIGINT", () => shutdown("SIGINT"));
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 
