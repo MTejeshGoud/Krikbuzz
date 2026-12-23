@@ -14,7 +14,7 @@ export const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
 
   // Maximum connections maintained by this backend instance.
-  max: 20,
+  max: 5,
 
   // Close idle connections after 30 seconds.
   idleTimeoutMillis: 30000,

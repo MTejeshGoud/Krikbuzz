@@ -30,7 +30,7 @@ const startServer = async () => {
 
     startCommentaryWorker();
 
-    httpServer.listen(PORT, () => {
+    httpServer.listen(PORT, "0.0.0.0", () => {
       console.log(`Krikbuzz API running on port ${PORT}`);
       console.log(`Health: http://localhost:${PORT}/api/health`);
       console.log(`WebSocket: ws://localhost:${PORT}/ws`);
