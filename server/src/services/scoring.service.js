@@ -107,24 +107,6 @@ export const createInnings = async ({
     }
 
     await client.query("COMMIT");
-    try {
-  const scoringResult = await scoreCompletedOvers(
-    response.innings.id
-  );
-
-  if (scoringResult.newlyScored > 0) {
-    console.log(
-      `Prediction scoring completed: ${scoringResult.newlyScored} new scores`
-    );
-  }
-} catch (scoringError) {
-  // The ball is already committed. Do not report the ball
-  // as failed just because prediction scoring encountered an error.
-  console.error(
-    "Prediction scoring failed:",
-    scoringError.message
-  );
-}
 
     return result.rows[0];
 
@@ -300,6 +282,25 @@ eventBus.emit("ball:recorded", {
   ball: response.ball,
   innings: response.innings,
 });
+
+// Score any over that this ball completed. The ball is already
+// committed, so a scoring failure must not fail the delivery.
+try {
+  const scoringResult = await scoreCompletedOvers(
+    response.innings.id
+  );
+
+  if (scoringResult.newlyScored > 0) {
+    console.log(
+      `Prediction scoring completed: ${scoringResult.newlyScored} new scores`
+    );
+  }
+} catch (scoringError) {
+  console.error(
+    "Prediction scoring failed:",
+    scoringError.message
+  );
+}
 
 return response;
 

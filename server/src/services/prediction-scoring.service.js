@@ -22,7 +22,10 @@ const getPoints = (predictedBucket, actualBucket) => {
   return 0;
 };
 
-export const scoreCompletedOvers = async (inningsId) => {
+export const scoreCompletedOvers = async (
+  inningsId,
+  { forceComplete = false } = {}
+) => {
   const client = await pool.connect();
 
   try {
@@ -42,7 +45,11 @@ export const scoreCompletedOvers = async (inningsId) => {
     }
 
     const innings = inningsResult.rows[0];
-    const inningsEnded = Number(innings.wickets) >= 10;
+    // forceComplete is used when an innings ends without 10 wickets
+    // (for example the chase is won mid-over), so the last partial over
+    // is scored as well.
+    const inningsEnded =
+      Number(innings.wickets) >= 10 || forceComplete;
 
     // An over is complete after six legal balls.
     // If the innings ends early, its final partial over is also complete.

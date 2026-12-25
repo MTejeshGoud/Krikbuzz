@@ -15,6 +15,7 @@ import {
 import { startCommentaryWorker } from "./workers/commentary.worker.js";
 import { stopCommentaryWorker } from "./workers/commentary.worker.js";
 import { startRedis, stopRedis } from "./config/redis.js";
+import { startSimulator, stopSimulator } from "./services/simulator.service.js";
 
 const PORT = process.env.PORT || 5000;
 
@@ -29,6 +30,7 @@ const startServer = async () => {
     await startRedis();
 
     startCommentaryWorker();
+    startSimulator();
 
     httpServer.listen(PORT, "0.0.0.0", () => {
       console.log(`Krikbuzz API running on port ${PORT}`);
@@ -45,6 +47,7 @@ const shutdown = async (signal) => {
   console.log(`${signal} received. Shutting down...`);
 
   stopCommentaryWorker();
+  await stopSimulator();
 
   httpServer.close(async () => {
     await stopRedis();

@@ -1,38 +1,36 @@
+import { Navigate, Route, Routes } from "react-router-dom";
+import Layout from "./components/Layout";
+import Home from "./pages/Home";
+import Matches from "./pages/Matches";
+import MatchDetail from "./pages/MatchDetail";
+import Auth from "./pages/Auth";
+import Predictions from "./pages/Predictions";
+import Leaderboard from "./pages/Leaderboard";
+import Community from "./pages/Community";
+import Ask from "./pages/Ask";
+import Profile from "./pages/Profile";
+import { useApp } from "./context/AppContext";
 
-function App() {
-  return (
-    <div className="min-h-screen bg-slate-950 text-white">
-      <header className="border-b border-slate-800 px-6 py-4">
-        <h1 className="text-2xl font-bold text-green-400">
-          Krikbuzz
-        </h1>
-        <p className="text-sm text-slate-400">
-          Cricket. Community. Live.
-        </p>
-      </header>
-
-      <main className="mx-auto max-w-6xl px-6 py-12">
-        <div className="rounded-2xl border border-slate-800 bg-slate-900 p-8">
-          <span className="text-sm font-semibold text-green-400">
-            YOUR CRICKET COMMUNITY
-          </span>
-
-          <h2 className="mt-3 text-3xl font-bold">
-            Welcome to Krikbuzz Live
-          </h2>
-
-          <p className="mt-3 text-slate-400">
-            Follow live matches, predict outcomes,
-            chat with fans and experience cricket together.
-          </p>
-
-          <button className="mt-6 rounded-lg bg-green-500 px-5 py-3 font-semibold text-slate-950 hover:bg-green-400">
-            Explore Matches
-          </button>
-        </div>
-      </main>
-    </div>
-  );
+function Protected({ children }) {
+  const { user, authLoading } = useApp();
+  if (authLoading) return <div className="loading-screen">Loading Krikbuzz…</div>;
+  return user ? children : <Navigate to="/login" replace/>;
 }
 
-export default App;
+export default function App() {
+  return <Routes>
+    <Route path="/login" element={<Auth mode="login"/>}/>
+    <Route path="/signup" element={<Auth mode="signup"/>}/>
+    <Route element={<Layout/>}>
+      <Route path="/" element={<Home/>}/>
+      <Route path="/matches" element={<Matches/>}/>
+      <Route path="/matches/:id" element={<MatchDetail/>}/>
+      <Route path="/predictions" element={<Protected><Predictions/></Protected>}/>
+      <Route path="/leaderboard" element={<Leaderboard/>}/>
+      <Route path="/community" element={<Community/>}/>
+      <Route path="/ask" element={<Ask/>}/>
+      <Route path="/profile" element={<Protected><Profile/></Protected>}/>
+      <Route path="*" element={<Navigate to="/" replace/>}/>
+    </Route>
+  </Routes>;
+}

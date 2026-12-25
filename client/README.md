@@ -1,16 +1,66 @@
-# React + Vite
+# Krikbuzz Live — Client
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React + Vite + Tailwind CSS v4 frontend for the Krikbuzz Live cricket application.
 
-Currently, two official plugins are available:
+## Requirements
+- Node.js 20.19+ or 22.12+ recommended
+- npm
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Setup
+```bash
+npm install
+```
 
-## React Compiler
+Copy `.env.example` to `.env` and adjust the API URLs if needed:
+```env
+VITE_API_BASE_URL=https://krikbuzz-d9nl.onrender.com
+VITE_WS_BASE_URL=wss://krikbuzz-d9nl.onrender.com/ws
+```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Start locally:
+```bash
+npm run dev
+```
 
-## Expanding the Oxlint configuration
+Production build:
+```bash
+npm run build
+npm run preview
+```
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+## Included screens
+- Home and match discovery
+- Match detail with WebSocket ball feed and reconnect attempts
+- Signup and login
+- Over predictions
+- Leaderboard
+- Match fan chat
+- Ask Krikbuzz AI
+- Profile/logout
+- Persistent light/dark theme
+
+## Backend integration contract
+The client currently expects these endpoints (see `src/config.js`):
+- `GET /api/health`
+- `POST /api/auth/signup`
+- `POST /api/auth/login`
+- `GET /api/auth/me`
+- `GET /api/matches`
+- `GET /api/matches/:id`
+- `GET /api/matches/:id/balls?since=0`
+- `GET /api/matches/:id/scorecard`
+- `POST /api/predictions`
+- `GET /api/leaderboard`
+- `GET /api/matches/:id/chat`
+- `POST /api/matches/:id/chat`
+- `POST /api/matches/:id/ask`
+- WebSocket `/ws?matchId=:id&since=:seq`
+
+The project backend may expose a slightly different path or JSON shape for predictions, leaderboard, scorecard, or chat. Verify the actual route files in `server/src/routes` and update `src/config.js` / request payloads accordingly before treating every module as production-integrated. The client includes defensive handling for common response wrappers (`{ matches: [] }`, `{ balls: [] }`, etc.), but cannot infer an undocumented API contract.
+
+## Important notes
+- This is a complete frontend starter implementation, not a claim that every backend integration has been verified against your live deployment.
+- WebSocket event handling currently recognizes ball events carrying a `seq` field. Adjust it if your server wraps events differently.
+- Do not commit `.env`; only `.env.example` belongs in Git.
+- For Render Static Site, set the root directory to `client`, build command to `npm install && npm run build`, and publish directory to `dist`.
+- Add the deployed frontend origin to the backend CORS allowlist before launch.

@@ -125,3 +125,58 @@ publisherHandlers.clear();
   started = false;
   console.log("Redis Pub/Sub disconnected");
 };
+
+// ---------------------------------------------------------------
+// Leader lock: lets several instances run, with only one of them
+// driving shared background work such as the ball simulator.
+// ---------------------------------------------------------------
+const LEADER_SCRIPT = `
+if redis.call('get', KEYS[1]) == ARGV[1] then
+  return redis.call('pexpire', KEYS[1], ARGV[2])
+end
+if redis.call('set', KEYS[1], ARGV[1], 'NX', 'PX', ARGV[2]) then
+  return 1
+end
+return 0
+`;
+
+const RELEASE_SCRIPT = `
+if redis.call('get', KEYS[1]) == ARGV[1] then
+  return redis.call('del', KEYS[1])
+end
+return 0
+`;
+
+// Returns true when this instance holds (or has just taken) the lock.
+// Call it on every tick: it both acquires and renews.
+export const acquireOrRenewLeadership = async (
+  key,
+  ttlMs,
+  owner = instanceId
+) => {
+  if (!publisher.isReady) return false;
+
+  try {
+    const result = await publisher.eval(LEADER_SCRIPT, {
+      keys: [key],
+      arguments: [owner, String(ttlMs)],
+    });
+    return Number(result) === 1;
+  } catch (error) {
+    console.error("Leader lock error:", error.message);
+    return false;
+  }
+};
+
+export const releaseLeadership = async (key, owner = instanceId) => {
+  if (!publisher.isReady) return;
+
+  try {
+    await publisher.eval(RELEASE_SCRIPT, {
+      keys: [key],
+      arguments: [owner],
+    });
+  } catch (error) {
+    console.error("Leader release error:", error.message);
+  }
+};
