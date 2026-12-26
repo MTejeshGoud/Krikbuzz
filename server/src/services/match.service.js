@@ -32,7 +32,32 @@ export const getAllMatches = async ({ status, limit, offset }) => {
       winner,
       started_at,
       completed_at,
-      created_at
+      created_at,
+      (
+        SELECT
+          i.total_runs::text || '/' || i.wickets::text ||
+          ' (' || (i.legal_balls / 6)::text || '.' || (i.legal_balls % 6)::text || ')'
+        FROM innings i
+        WHERE i.match_id = matches.id AND i.batting_team = matches.team_a
+        ORDER BY i.innings_number DESC
+        LIMIT 1
+      ) AS team_a_score,
+      (
+        SELECT
+          i.total_runs::text || '/' || i.wickets::text ||
+          ' (' || (i.legal_balls / 6)::text || '.' || (i.legal_balls % 6)::text || ')'
+        FROM innings i
+        WHERE i.match_id = matches.id AND i.batting_team = matches.team_b
+        ORDER BY i.innings_number DESC
+        LIMIT 1
+      ) AS team_b_score,
+      CASE
+        WHEN status = 'completed' AND winner IS NOT NULL
+          THEN winner || ' won'
+        WHEN status = 'completed'
+          THEN 'Match tied'
+        ELSE NULL
+      END AS result
     FROM matches
     ${whereClause}
     ORDER BY
