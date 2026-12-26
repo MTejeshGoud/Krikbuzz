@@ -90,41 +90,37 @@ const completeMatch = async (matchId, winner) => {
   );
 };
 
-export const createSimulatedMatch = async () => {
-  const counted = await pool.query(
-    `SELECT COUNT(*)::int AS total
-     FROM matches
-     WHERE external_id LIKE $1`,
-    [`${SIM_EXTERNAL_PREFIX}%`]
+export const ensureDemoMatch = async () => {
+  const existing = await pool.query("SELECT * FROM matches WHERE external_id = 'demo' LIMIT 1");
+  if (existing.rowCount) {
+    const match = existing.rows[0];
+    if (match.status === "completed" || match.status === "abandoned") {
+      // Recycle the same public demo ID while clearing only demo-match data.
+      await pool.query("DELETE FROM predictions WHERE match_id = $1", [match.id]);
+      await pool.query("DELETE FROM chat_messages WHERE match_id = $1", [match.id]);
+      await pool.query("DELETE FROM balls WHERE match_id = $1", [match.id]);
+      await pool.query("DELETE FROM innings WHERE match_id = $1", [match.id]);
+      await pool.query("UPDATE matches SET status='live', winner=NULL, completed_at=NULL, started_at=NOW() WHERE id=$1", [match.id]);
+    }
+    const innings = await pool.query("SELECT id FROM innings WHERE match_id=$1 AND innings_number=1", [match.id]);
+    if (!innings.rowCount) await createInnings({ matchId: match.id, inningsNumber: 1, battingTeam: match.team_a });
+    return (await pool.query("SELECT * FROM matches WHERE id=$1", [match.id])).rows[0];
+  }
+  const inserted = await pool.query(
+    `INSERT INTO matches (external_id, team_a, team_b, venue, match_type, status, started_at)
+     VALUES ('demo', 'India', 'Australia', 'Krikbuzz Arena', 'T20', 'live', NOW()) RETURNING *`
   );
-
-  const [teamA, teamB] = pickTeams(counted.rows[0].total);
-  const externalId =
-    `${SIM_EXTERNAL_PREFIX}${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
-
-  const result = await pool.query(
-    `INSERT INTO matches (
-       external_id, team_a, team_b, venue, match_type, status
-     )
-     VALUES ($1, $2, $3, 'Krikbuzz Arena', 'T20', 'upcoming')
-     RETURNING *`,
-    [externalId, teamA, teamB]
-  );
-
-  return result.rows[0];
+  await createInnings({ matchId: inserted.rows[0].id, inningsNumber: 1, battingTeam: inserted.rows[0].team_a });
+  console.log(`Simulator: created stable demo match ${inserted.rows[0].id} (public id: demo)`);
+  return inserted.rows[0];
 };
+
+export const createSimulatedMatch = async () => ensureDemoMatch();
 
 export const findActiveSimulatedMatch = async () => {
   const result = await pool.query(
-    `SELECT *
-     FROM matches
-     WHERE external_id LIKE $1
-       AND status IN ('upcoming', 'live')
-     ORDER BY id DESC
-     LIMIT 1`,
-    [`${SIM_EXTERNAL_PREFIX}%`]
+    `SELECT * FROM matches WHERE external_id = 'demo' AND status IN ('upcoming', 'live') LIMIT 1`
   );
-
   return result.rows[0] || null;
 };
 

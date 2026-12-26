@@ -15,7 +15,7 @@ import {
 import { startCommentaryWorker } from "./workers/commentary.worker.js";
 import { stopCommentaryWorker } from "./workers/commentary.worker.js";
 import { startRedis, stopRedis } from "./config/redis.js";
-import { startSimulator, stopSimulator } from "./services/simulator.service.js";
+import { startSimulator, stopSimulator, ensureDemoMatch } from "./services/simulator.service.js";
 
 const PORT = process.env.PORT || 5000;
 
@@ -28,6 +28,7 @@ const startServer = async () => {
     await connectDatabase();
 
     await startRedis();
+    await ensureDemoMatch();
 
     startCommentaryWorker();
     startSimulator();

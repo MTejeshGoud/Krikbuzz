@@ -5,6 +5,7 @@ import api, { getErrorMessage } from "../services/api";
 import { API } from "../config";
 import { useApp } from "../context/AppContext";
 import SectionHeading from "../components/SectionHeading";
+import { useLiveMatch } from "../hooks/useLiveMatch";
 
 export default function Community() {
   const [matches, setMatches] = useState([]);
@@ -15,8 +16,10 @@ export default function Community() {
   const [busy, setBusy] = useState(false);
   const { user } = useApp();
   const navigate = useNavigate();
+  const live = useLiveMatch(matchId);
+  useEffect(() => { if (live.chatMessages.length) setMessages(live.chatMessages); }, [live.chatMessages]);
   useEffect(() => { api.get(API.matches).then((r) => { const m = Array.isArray(r.data) ? r.data : r.data.matches || []; setMatches(m); if (m[0]) setMatchId(String(m[0].id)); }).catch((e) => setError(getErrorMessage(e))); }, []);
-  useEffect(() => { if (!matchId) return; api.get(API.chat(matchId)).then((r) => setMessages(Array.isArray(r.data) ? r.data : r.data.messages || [])).catch((e) => setError(getErrorMessage(e))); }, [matchId]);
+
   const send = async (e) => {
     e.preventDefault();
     if (!user) { navigate("/login"); return; }
@@ -24,8 +27,8 @@ export default function Community() {
     setBusy(true); setError("");
     try {
       const r = await api.post(API.chat(matchId), { message: text.trim() });
-      const item = r.data.message || r.data;
-      setMessages((old) => [...old, item]); setText("");
+      const item = r.data.chatMessage || r.data.message || r.data;
+      setMessages((old) => old.some((message) => String(message.id) === String(item.id)) ? old : [...old, item]); setText("");
     } catch (e) { setError(getErrorMessage(e)); }
     finally { setBusy(false); }
   };

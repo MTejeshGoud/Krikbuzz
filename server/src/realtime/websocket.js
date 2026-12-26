@@ -131,7 +131,7 @@ export const attachWebSocketServer = (httpServer) => {
 
       if (
         !matchId ||
-        !/^[1-9]\d*$/.test(matchId) ||
+        (matchId !== "demo" && !/^[1-9]\d*$/.test(matchId)) ||
         !/^\d+$/.test(sinceParam)
       ) {
         socket.destroy();
@@ -146,15 +146,15 @@ export const attachWebSocketServer = (httpServer) => {
       }
 
       // Confirm that the requested match exists.
-      const result = await pool.query(
-        "SELECT id FROM matches WHERE id = $1",
-        [matchId]
-      );
+      const result = matchId === "demo"
+        ? await pool.query("SELECT id FROM matches WHERE external_id = 'demo' LIMIT 1")
+        : await pool.query("SELECT id FROM matches WHERE id = $1", [matchId]);
 
       if (result.rowCount === 0) {
         socket.destroy();
         return;
       }
+      const resolvedMatchId = String(result.rows[0].id);
 
       wss.handleUpgrade(
         request,
@@ -165,7 +165,7 @@ export const attachWebSocketServer = (httpServer) => {
             "connection",
             ws,
             request,
-            matchId,
+            resolvedMatchId,
             since
           );
         }

@@ -10,8 +10,11 @@ export const API = {
   match: (id) => `/api/matches/${id}`,
   balls: (id, since = 0) => `/api/matches/${id}/balls?since=${since}`,
   scorecard: (id) => `/api/matches/${id}/scorecard`,
-  predictions: "/api/predictions",
-  leaderboard: "/api/leaderboard",
+  predictions: (id) => `/api/matches/${id}/predictions`,
+  myPredictions: (id) => `/api/matches/${id}/my-predictions`,
+  leaderboard: (id) => `/api/matches/${id}/leaderboard`,
   chat: (id) => `/api/matches/${id}/chat`,
-  ask: (id) => `/api/matches/${id}/ask`
+  commentary: (id) => `/api/matches/${id}/commentary`,
+  ask: (id) => `/api/matches/${id}/ask`,
+  summary: (id) => `/api/matches/${id}/summary`
 };

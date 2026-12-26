@@ -60,29 +60,37 @@ export const createPrediction = async ({
 
     const innings = inningsResult.rows[0];
 
-    // The current over is zero-based:
-    // legal_balls 0-5 => over 0
-    // legal_balls 6-11 => over 1
-    const currentOver = Math.floor(
-      Number(innings.legal_balls) / 6
+    // Over numbers are zero-based. If the current over has already
+    // received a delivery (including a wide/no-ball), predictions move
+    // to the next over rather than leaving the feature unusable mid-over.
+    const currentOver = Math.floor(Number(innings.legal_balls) / 6);
+    const currentOverStarted = await client.query(
+      `SELECT 1
+       FROM balls
+       WHERE innings_id = $1 AND over_number = $2
+       LIMIT 1`,
+      [innings.id, currentOver]
     );
+    const upcomingOver = currentOverStarted.rowCount > 0
+      ? currentOver + 1
+      : currentOver;
 
-    if (Number(overNumber) !== currentOver) {
+    if (Number(overNumber) !== upcomingOver) {
       const error = new Error(
-        `You can only predict the current upcoming over (${currentOver})`
+        `The next available prediction is for over ${upcomingOver + 1}`
       );
       error.statusCode = 400;
       throw error;
     }
 
-    // Any delivery locks the over, including wides and no-balls.
+    // Defensive check: never accept a prediction after the target over
+    // itself has started.
     const deliveryResult = await client.query(
       `SELECT 1
        FROM balls
-       WHERE innings_id = $1
-         AND over_number = $2
+       WHERE innings_id = $1 AND over_number = $2
        LIMIT 1`,
-      [innings.id, overNumber]
+      [innings.id, upcomingOver]
     );
 
     if (deliveryResult.rowCount > 0) {
@@ -187,4 +195,28 @@ export const getPredictionDistribution = async ({
       })
     ),
   };
+};
+
+
+// Return the authenticated user's predictions and their scored outcome.
+export const getMyPredictions = async ({ userId, matchId }) => {
+  const result = await pool.query(
+    `SELECT
+       p.id,
+       p.match_id,
+       p.innings_number,
+       p.over_number,
+       p.predicted_bucket,
+       p.created_at,
+       ps.actual_bucket,
+       ps.points,
+       ps.scored_at,
+       CASE WHEN ps.id IS NULL THEN 'pending' ELSE 'scored' END AS result_status
+     FROM predictions p
+     LEFT JOIN prediction_scores ps ON ps.prediction_id = p.id
+     WHERE p.user_id = $1 AND p.match_id = $2
+     ORDER BY p.innings_number DESC, p.over_number DESC`,
+    [userId, matchId]
+  );
+  return result.rows;
 };

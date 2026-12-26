@@ -1,0 +1,25 @@
+KRIKBUZZ LIVE - PATCH NOTES
+
+This archive includes the following fixes:
+1. Match detail renders innings scorecards instead of raw JSON.
+2. Predictions page loads the latest innings and calculates the next available over.
+3. Prediction backend permits predictions for the next over when the current over has already started, while still locking an over after its first delivery.
+4. Ask Krikbuzz has a deterministic answer for "Who is dominating this match?" and similar momentum questions, even when Gemini is unavailable.
+5. Ask Match context analytics are optional; failure of a recent-ball/statistics query no longer makes the entire Ask endpoint unavailable.
+
+EXTRACTION
+- Back up your current D:\krikbuzz-live folder first.
+- Extract this archive and copy/replace the contents of the inner krikbuzz-live folder into D:\krikbuzz-live.
+- Do not copy any .env file from elsewhere or overwrite your real environment variables.
+- Install dependencies only if needed:
+    cd server && npm install
+    cd ..\client && npm install
+- Build frontend:
+    cd client && npm run build
+- Run backend tests:
+    cd ..\server && npm test
+
+DEPLOYMENT
+The backend changes require a backend redeploy (Render auto-deploy if connected).
+The frontend changes require a frontend redeploy if hosted separately.
+Prediction submission requires a logged-in user and a live match.

@@ -2,6 +2,7 @@
 import {
   createPrediction,
   getPredictionDistribution,
+  getMyPredictions,
 } from "../services/prediction.service.js";
 
 const isPositiveInteger = (value) =>
@@ -17,11 +18,10 @@ const isNonNegativeInteger = (value) =>
 export const submitPrediction = async (req, res) => {
   try {
     const { matchId } = req.params;
-    const {
-      inningsNumber,
-      overNumber,
-      predictedBucket,
-    } = req.body;
+    // Accept the published contract names and legacy client names.
+    const inningsNumber = req.body.innings ?? req.body.inningsNumber;
+    const overNumber = req.body.over ?? req.body.overNumber;
+    const predictedBucket = req.body.bucket ?? req.body.predictedBucket;
 
     if (!isPositiveInteger(matchId)) {
       return res.status(400).json({
@@ -100,5 +100,23 @@ export const fetchPredictionDistribution = async (req, res) => {
     return res.status(500).json({
       error: "Failed to fetch prediction distribution",
     });
+  }
+};
+
+
+export const fetchMyPredictions = async (req, res) => {
+  try {
+    const { matchId } = req.params;
+    if (!isPositiveInteger(matchId)) {
+      return res.status(400).json({ error: "Invalid match ID" });
+    }
+    const predictions = await getMyPredictions({
+      userId: req.user.id,
+      matchId: Number(matchId),
+    });
+    return res.status(200).json({ matchId: Number(matchId), predictions });
+  } catch (error) {
+    console.error("Fetch my predictions error:", error);
+    return res.status(500).json({ error: "Failed to fetch your predictions" });
   }
 };

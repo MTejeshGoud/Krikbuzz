@@ -4,68 +4,84 @@ import { API, WS_BASE_URL } from "../config";
 
 export function useLiveMatch(matchId) {
   const [balls, setBalls] = useState([]);
+  const [chatMessages, setChatMessages] = useState([]);
+  const [commentaries, setCommentaries] = useState([]);
+  const [innings, setInnings] = useState([]);
   const [connected, setConnected] = useState(false);
   const [lastSeq, setLastSeq] = useState(0);
   const [liveError, setLiveError] = useState("");
   const socketRef = useRef(null);
 
   useEffect(() => {
-    if (!matchId) return;
+    if (!matchId) return undefined;
     let active = true;
     let retryTimer;
     let retry = 0;
+    let currentSeq = 0;
     const seen = new Set();
 
     const loadHistory = async () => {
       try {
-        const res = await api.get(API.balls(matchId, 0));
-        const list = Array.isArray(res.data) ? res.data : (res.data.balls || []);
+        const [ballsResponse, scoreResponse, chatResponse, commentaryResponse] = await Promise.allSettled([
+          api.get(API.balls(matchId, 0)),
+          api.get(API.scorecard(matchId)),
+          api.get(API.chat(matchId)),
+          api.get(API.commentary(matchId)),
+        ]);
         if (!active) return;
-        list.forEach((b) => seen.add(Number(b.seq)));
-        setBalls(list.slice().reverse());
-        const max = list.reduce((m, b) => Math.max(m, Number(b.seq) || 0), 0);
-        setLastSeq(max);
-      } catch (e) {
-        if (active) setLiveError(e.response?.data?.error || "Could not load ball history.");
-      }
+        if (ballsResponse.status === "fulfilled") {
+          const list = ballsResponse.value.data.balls || [];
+          list.forEach((ball) => seen.add(Number(ball.seq)));
+          setBalls(list.slice().reverse());
+          currentSeq = list.reduce((max, ball) => Math.max(max, Number(ball.seq) || 0), 0);
+          setLastSeq(currentSeq);
+        } else setLiveError("Could not load ball history.");
+        if (scoreResponse.status === "fulfilled") setInnings(scoreResponse.value.data.scorecard || []);
+        if (chatResponse.status === "fulfilled") setChatMessages(chatResponse.value.data.messages || []);
+        if (commentaryResponse.status === "fulfilled") setCommentaries(commentaryResponse.value.data.commentaries || []);
+      } catch { if (active) setLiveError("Could not load match updates."); }
     };
 
     const connect = () => {
       if (!active) return;
-      const url = `${WS_BASE_URL}?matchId=${encodeURIComponent(matchId)}&since=${lastSeq}`;
-      const ws = new WebSocket(url);
-      socketRef.current = ws;
-      ws.onopen = () => { retry = 0; setConnected(true); setLiveError(""); };
-      ws.onmessage = (event) => {
+      const socket = new WebSocket(`${WS_BASE_URL}?matchId=${encodeURIComponent(matchId)}&since=${currentSeq}`);
+      socketRef.current = socket;
+      socket.onopen = () => { retry = 0; setConnected(true); setLiveError(""); };
+      socket.onmessage = (event) => {
         try {
           const payload = JSON.parse(event.data);
-          const item = payload.ball || payload.data || payload;
-          if (payload.type === "ball" || item.seq) {
-            const seq = Number(item.seq);
+          if (payload.type === "ball" || payload.ball?.seq || payload.seq) {
+            const ball = payload.ball || payload;
+            const seq = Number(payload.seq ?? ball.seq);
             if (Number.isFinite(seq) && !seen.has(seq)) {
-              seen.add(seq);
-              setLastSeq((old) => Math.max(old, seq));
-              setBalls((old) => [item, ...old].slice(0, 40));
+              seen.add(seq); currentSeq = Math.max(currentSeq, seq); setLastSeq(currentSeq);
+              setBalls((old) => [ball, ...old].slice(0, 60));
+              if (ball.is_wicket && "Notification" in window && Notification.permission === "granted" && document.visibilityState === "hidden") {
+                const title = "Krikbuzz Live · WICKET!";
+                const options = { body: `${ball.dismissed_player || ball.batter || "A batter"} has been dismissed.`, icon: "/favicon.svg", tag: `wicket-${matchId}-${seq}` };
+                if ("serviceWorker" in navigator) navigator.serviceWorker.ready.then((registration) => registration.showNotification(title, options)).catch(() => new Notification(title, options));
+                else new Notification(title, options);
+              }
             }
+            if (payload.innings) setInnings((old) => old.map((item) => Number(item.id) === Number(payload.innings.id) ? payload.innings : item));
+          } else if (payload.type === "chat" && payload.message) {
+            setChatMessages((old) => [...old, (payload.message.message || payload.message)].slice(-100));
+          } else if (payload.type === "commentary" && payload.commentary) {
+            setCommentaries((old) => [payload.commentary.commentary || payload.commentary, ...old].slice(0, 30));
           }
-        } catch { /* ignore malformed event */ }
+        } catch { /* Ignore malformed messages and keep the live connection. */ }
       };
-      ws.onclose = () => {
+      socket.onclose = () => {
         setConnected(false);
         if (!active) return;
-        const delay = Math.min(1000 * (2 ** retry++), 15000);
-        retryTimer = setTimeout(connect, delay);
+        retryTimer = setTimeout(connect, Math.min(1000 * (2 ** retry++), 15000));
       };
-      ws.onerror = () => setConnected(false);
+      socket.onerror = () => setConnected(false);
     };
 
-    loadHistory().then(() => connect());
-    return () => {
-      active = false;
-      clearTimeout(retryTimer);
-      socketRef.current?.close();
-    };
+    loadHistory().then(() => { if (active) connect(); });
+    return () => { active = false; clearTimeout(retryTimer); socketRef.current?.close(); };
   }, [matchId]);
 
-  return { balls, connected, lastSeq, liveError };
+  return { balls, chatMessages, commentaries, innings, connected, lastSeq, liveError };
 }

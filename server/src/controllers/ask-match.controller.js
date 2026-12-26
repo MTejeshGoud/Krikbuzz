@@ -47,7 +47,7 @@ export const askMatch = async (req, res) => {
       dataSource: "PostgreSQL match data",
     });
   } catch (error) {
-    console.error("Ask Match error:", error.message);
+    console.error("Ask Match error:", error.stack || error);
 
     return res.status(503).json({
       error: "Ask Match is temporarily unavailable",
