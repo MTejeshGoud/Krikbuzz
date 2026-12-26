@@ -1,92 +1,72 @@
 # 🏏 Krikbuzz Live
 ### Real-Time Cricket Match Centre
 
-**Krikbuzz Live** is a full-stack, real-time cricket match platform designed to bring fans closer to the action. It delivers live score updates, ball-by-ball commentary, match predictions, leaderboards, fan discussions, and AI-powered cricket insights through a modern, responsive interface.
+**Follow every ball. Predict every over. Experience every moment.**
 
-🌐 **Live Application:** https://krikbuzz-five-beta.vercel.app
+Krikbuzz Live is a full-stack, real-time cricket match platform that brings live cricket experiences together in one application. It combines live scorecards, ball-by-ball updates, AI-powered commentary, match predictions, leaderboards and fan discussions.
 
-🔗 **GitHub Repository:** https://github.com/MTejeshGoud/Krikbuzz
+🌐 **Live Application:** https://krikbuzz-five-beta.vercel.app  
+💻 **GitHub Repository:** https://github.com/MTejeshGoud/Krikbuzz
 
 ---
 
-## 🚀 Features
+## ✨ Features
 
-### 📊 Live Match Centre
-- Real-time cricket scores and match status.
-- Ball-by-ball match updates.
-- Detailed scorecards and innings information.
-- Live match data synchronization using WebSockets.
+| Feature | Description | Status |
+|---|---|---|
+| Live Match Centre | Match listings, scores and match status | Implemented |
+| Live Scoreboard | Real-time ball-by-ball updates | Implemented |
+| Detailed Scorecard | Innings and match statistics | Implemented |
+| AI Commentary | AI-generated delivery commentary with deterministic fallback | Implemented |
+| Ask Krikbuzz | Match-related natural language questions | Implemented |
+| Match Predictions | Predict runs in upcoming overs | Implemented |
+| Prediction Scoring | Exact, adjacent and incorrect prediction scoring | Implemented |
+| Leaderboards | Match prediction rankings | Implemented |
+| Fan Chat | Match-based chat with real-time updates | Implemented |
+| Authentication | User registration, login and protected routes | Implemented |
+| Ball Simulator | Automated demo match simulation | Implemented |
 
-### 🤖 AI-Powered Commentary & Match Assistant
-- AI-generated cricket commentary.
-- Ask Krikbuzz: Ask questions about ongoing matches.
-- Match insights and contextual cricket information.
-- Deterministic fallback commentary when the AI provider is unavailable.
-
-### 🎯 Match Predictions
-- Predict the number of runs in upcoming overs.
-- Prediction locking based on match progression.
-- Prediction scoring and leaderboard functionality.
-
-### 🏆 Leaderboards
-- Track prediction performance.
-- Compare scores with other users.
-- Compete with fellow cricket fans.
-
-### 💬 Fan Chat
-- Real-time match discussions.
-- WebSocket-powered message delivery.
-- Interactive fan engagement.
-
-### 📱 Responsive Experience
-- Mobile-friendly interface.
-- Modern dashboard and match cards.
-- Responsive layouts for desktop and mobile devices.
+*Feature status reflects the implemented application; live availability can depend on external services and deployment configuration.*
 
 ---
 
 ## 🛠️ Technology Stack
 
-| Layer | Technologies |
+| Component | Technology |
 |---|---|
-| Frontend | React, Vite, Tailwind CSS |
+| Frontend | React 19, Vite |
+| Styling | Tailwind CSS |
 | Backend | Node.js, Express.js |
 | Database | PostgreSQL |
-| Caching & Messaging | Redis |
+| Event Distribution | Redis |
 | Real-time Communication | WebSockets |
 | Authentication | JWT |
 | AI Integration | Google Gemini API |
-| Frontend Deployment | Vercel |
-| Backend Deployment | Render |
-| Version Control | Git & GitHub |
+| Frontend Hosting | Vercel |
+| Backend Hosting | Render |
 
 ---
 
-## 🏗️ System Architecture
+## 🏗️ Architecture Overview
+
+Krikbuzz uses a full-stack architecture with REST APIs for application operations and WebSockets for real-time communication.
 
 ```mermaid
 flowchart TD
-    A["Users / Cricket Fans"] --> B["React Frontend"]
-    B --> C["REST API - Express.js"]
-    B <-->|"WebSocket"| D["Real-Time WebSocket Server"]
-    C --> E[("PostgreSQL")]
-    C --> F[("Redis")]
-    C --> G["Gemini AI"]
-    F --> H["AI Commentary Worker"]
-    H --> G
-    H --> F
-    F --> D
-    D --> B
+    U["Users"] --> FE["React Frontend"]
+    FE --> API["Express REST API"]
+    FE <-->|"WebSocket"| WS["WebSocket Server"]
+    API --> DB[("PostgreSQL")]
+    API --> R["Redis Event Bus"]
+    API --> AI["Gemini AI"]
+    R --> W["Commentary Worker"]
+    W --> AI
+    W --> R
+    R --> WS
+    WS --> FE
 ```
 
-### How It Works
-
-1. Users interact with the React frontend.
-2. REST APIs handle authentication, matches, predictions, chat, and match-related requests.
-3. PostgreSQL stores persistent application data.
-4. Redis supports event distribution and asynchronous processing.
-5. WebSockets distribute real-time match events to connected clients.
-6. The AI service generates commentary and match insights, with fallback logic for provider unavailability.
+For detailed architecture, database relationships, event flows and design trade-offs, see **[ARCHITECTURE.md](ARCHITECTURE.md)**.
 
 ---
 
@@ -94,37 +74,42 @@ flowchart TD
 
 ```text
 Krikbuzz/
-│
 ├── client/
 │   ├── public/
 │   └── src/
 │       ├── components/
 │       ├── pages/
-│       ├── config.js
-│       └── ...
+│       └── config.js
 │
 ├── server/
 │   ├── src/
+│   │   ├── config/
 │   │   ├── controllers/
+│   │   ├── middleware/
+│   │   ├── migrations/
+│   │   ├── realtime/
 │   │   ├── routes/
 │   │   ├── services/
-│   │   ├── middleware/
-│   │   └── ...
+│   │   ├── simulator/
+│   │   └── workers/
 │   ├── tests/
+│   ├── .env.example
 │   └── package.json
 │
+├── ARCHITECTURE.md
 └── README.md
 ```
 
 ---
 
-## ⚙️ Run Locally
+## 🚀 Getting Started
 
 ### Prerequisites
 
 - Node.js and npm
 - PostgreSQL
-- Redis
+- Redis or a compatible Redis service
+- Google Gemini API key (optional; deterministic AI fallbacks are supported)
 
 ### 1. Clone the repository
 
@@ -140,19 +125,56 @@ cd server
 npm install
 ```
 
-Create a `.env` file using your project's environment configuration.
+Copy the example environment file:
 
-Configure the required credentials and connection strings, including:
+**Windows PowerShell:**
+```powershell
+Copy-Item .env.example .env
+```
 
-- PostgreSQL connection URL
-- Redis connection URL
-- JWT secret
-- Gemini API key (if using AI features)
+**Linux/macOS:**
+```bash
+cp .env.example .env
+```
+
+Update `.env` with your local PostgreSQL, Redis and authentication settings.
+
+The example file documents the supported configuration variables:
+
+- `PORT`
+- `NODE_ENV`
+- `DATABASE_URL`
+- `CLIENT_URL`
+- `JWT_SECRET`
+- `JWT_EXPIRES_IN`
+- `GEMINI_API_KEY`
+- `GEMINI_MODEL`
+- `REDIS_URL`
+- `SIMULATOR_ENABLED`
+- `SIM_BALL_INTERVAL_MS`
+- `SIM_MAX_OVERS`
+- `SIM_MATCH_BREAK_MS`
+
+Run the database migrations in order using your PostgreSQL client:
+
+```text
+server/src/migrations/001_initial_schema.sql
+server/src/migrations/002_chat_moderation.sql
+server/src/migrations/003_commentary.sql
+```
 
 Start the backend:
 
 ```bash
 npm start
+```
+
+The API runs on port `5000` by default.
+
+Health endpoint:
+
+```text
+http://localhost:5000/api/health
 ```
 
 ### 3. Configure the frontend
@@ -164,7 +186,7 @@ cd client
 npm install
 ```
 
-Create a `.env` file:
+Create `client/.env`:
 
 ```env
 VITE_API_BASE_URL=http://localhost:5000
@@ -185,63 +207,111 @@ http://localhost:5173
 
 ---
 
-## 🌍 Deployment
+## 🔐 Authentication and Demo Access
 
-| Component | Platform |
-|---|---|
-| Frontend | Vercel |
-| Backend | Render |
-| Database | PostgreSQL |
-| Event Distribution | Redis |
+Krikbuzz uses JWT-based authentication.
 
-**Production Application:**
+New users can create an account using the registration page. Existing users can log in through the application.
 
-https://krikbuzz-five-beta.vercel.app
+There are no publicly documented shared demo credentials. Register an account to explore user-facing features.
+
+Administrative scoring and simulator operations require an authorized admin account.
+
+Never publish production passwords, JWT secrets or API keys in this repository.
 
 ---
 
 ## 🧪 Testing
 
-The backend includes automated tests covering important API and application behavior.
+The backend uses Node.js's built-in test runner.
 
-Run the test suite:
+Run:
 
 ```bash
 cd server
 npm test
 ```
 
-Run WebSocket load testing:
+### Latest recorded test results
+
+| Result | Count |
+|---|---:|
+| Total tests | 25 |
+| Passed | 18 |
+| Failed | 0 |
+| Skipped | 7 |
+
+The executed tests cover areas including:
+
+- AI service fallback behavior.
+- Ball validation and simulator rules.
+- Deterministic match simulation.
+- Cricket scoring and innings progression.
+- Run distribution and prediction buckets.
+- Wickets, extras and strike rotation.
+- Match completion and result calculation.
+
+**Integration test note:** Seven database/Redis integration tests were skipped because `TEST_DATABASE_URL` and `TEST_REDIS_URL` were not configured. They have not been counted as passing.
+
+### WebSocket load testing
+
+Run:
 
 ```bash
 npm run test:load
 ```
 
-Integration tests can be enabled by configuring the required test PostgreSQL and Redis connection URLs.
+A previous recorded load-test run successfully connected 50 out of 50 WebSocket clients and verified ball-event delivery.
 
 ---
 
-## 🔐 Security Considerations
+## 🤖 AI Usage Log
 
-- JWT-based authentication.
-- Protected API routes.
-- Environment-based secret management.
-- Input validation and error handling.
-- Secrets and environment files should never be committed to Git.
+Krikbuzz integrates Google Gemini for AI-assisted match experiences.
+
+**Runtime AI usage:**
+- Generate cricket commentary for match deliveries.
+- Answer natural-language questions about matches.
+- Provide contextual cricket insights.
+
+**Reliability and fallback:**
+- AI provider failures and quota exhaustion are handled gracefully.
+- Deterministic fallback commentary keeps the commentary pipeline functioning when Gemini is unavailable.
+- The application does not require successful AI generation for every delivery.
+
+**Development assistance disclosure:**
+- ChatGPT was used as a development assistant for technical explanations, debugging guidance, architecture discussions and documentation preparation.
+- The project implementation, integration, testing and deployment were carried out and reviewed by the author.
+
+AI-generated responses are not guaranteed to be factually correct and depend on the available match data and external AI provider.
 
 ---
 
-## 🎯 Project Goals
+## 🔒 Security
 
-Krikbuzz Live was built to explore and implement real-world backend engineering concepts, including:
+- Password hashing and JWT-based authentication.
+- Protected API routes and authorization checks.
+- Input validation and request security middleware.
+- Environment-based secret configuration.
+- `.env` files containing actual credentials must remain private.
 
-- Real-time event-driven architecture.
-- WebSocket communication and fan-out.
-- Relational database design with PostgreSQL.
-- Redis-based messaging and asynchronous workers.
-- REST API development and authentication.
-- AI integration with graceful fallback mechanisms.
-- Full-stack development and cloud deployment.
+Use `.env.example` as a configuration template. Never commit production secrets.
+
+---
+
+## 🌍 Deployment
+
+| Component | Platform |
+|---|---|
+| Frontend | Vercel |
+| Backend | Render |
+| Persistent database | PostgreSQL |
+| Event distribution | Redis |
+
+**Live application:**  
+https://krikbuzz-five-beta.vercel.app
+
+The application uses a separately deployed frontend and backend. External services must remain available for all corresponding features to operate.
 
 ---
 
@@ -249,19 +319,15 @@ Krikbuzz Live was built to explore and implement real-world backend engineering 
 
 **Tejesh Goud**
 
-B.Tech Computer Science Student | AI/ML & Full-Stack Development Enthusiast
+B.Tech Computer Science Student | AI/ML and Full-Stack Development
 
 - GitHub: https://github.com/MTejeshGoud
-- Project: https://github.com/MTejeshGoud/Krikbuzz
+- Project Repository: https://github.com/MTejeshGoud/Krikbuzz
 
 ---
 
-## ⭐ Support
+## ⭐ Acknowledgements
 
-If you find Krikbuzz Live interesting, consider giving the repository a ⭐ on GitHub!
+Built with curiosity, persistence and a passion for cricket.
 
-**Built with ❤️ for cricket fans.**
-
-*Follow every ball. Predict every over. Experience every moment.*
-
-🏏 **Krikbuzz Live — Cricket, In Real Time.**
+**Krikbuzz Live — Cricket, In Real Time.**
