@@ -1,129 +1,267 @@
-# Krikbuzz Live 🏏
+# 🏏 Krikbuzz Live
+### Real-Time Cricket Match Centre
 
-A mobile-first cricket match centre with live ball-by-ball updates, match scorecards, over predictions, prediction scoring, leaderboards, fan chat and an AI match assistant.
+**Krikbuzz Live** is a full-stack, real-time cricket match platform designed to bring fans closer to the action. It delivers live score updates, ball-by-ball commentary, match predictions, leaderboards, fan discussions, and AI-powered cricket insights through a modern, responsive interface.
 
-## Stack
+🌐 **Live Application:** https://krikbuzz-five-beta.vercel.app
 
-- Frontend: React 19, Vite, JavaScript, Tailwind CSS v4, React Router
-- Backend: Node.js 22, Express 5, PostgreSQL, Redis Pub/Sub, WebSocket (`ws`)
-- Authentication: JWT + bcrypt
-- AI: Google Gemini (optional for AI commentary, chat moderation and Ask Krikbuzz)
+🔗 **GitHub Repository:** https://github.com/MTejeshGoud/Krikbuzz
 
-## Local development (Windows PowerShell)
+---
 
-### 1. Backend
+## 🚀 Features
 
-```powershell
-cd server
-Copy-Item .env.example .env
+### 📊 Live Match Centre
+- Real-time cricket scores and match status.
+- Ball-by-ball match updates.
+- Detailed scorecards and innings information.
+- Live match data synchronization using WebSockets.
+
+### 🤖 AI-Powered Commentary & Match Assistant
+- AI-generated cricket commentary.
+- Ask Krikbuzz: Ask questions about ongoing matches.
+- Match insights and contextual cricket information.
+- Deterministic fallback commentary when the AI provider is unavailable.
+
+### 🎯 Match Predictions
+- Predict the number of runs in upcoming overs.
+- Prediction locking based on match progression.
+- Prediction scoring and leaderboard functionality.
+
+### 🏆 Leaderboards
+- Track prediction performance.
+- Compare scores with other users.
+- Compete with fellow cricket fans.
+
+### 💬 Fan Chat
+- Real-time match discussions.
+- WebSocket-powered message delivery.
+- Interactive fan engagement.
+
+### 📱 Responsive Experience
+- Mobile-friendly interface.
+- Modern dashboard and match cards.
+- Responsive layouts for desktop and mobile devices.
+
+---
+
+## 🛠️ Technology Stack
+
+| Layer | Technologies |
+|---|---|
+| Frontend | React, Vite, Tailwind CSS |
+| Backend | Node.js, Express.js |
+| Database | PostgreSQL |
+| Caching & Messaging | Redis |
+| Real-time Communication | WebSockets |
+| Authentication | JWT |
+| AI Integration | Google Gemini API |
+| Frontend Deployment | Vercel |
+| Backend Deployment | Render |
+| Version Control | Git & GitHub |
+
+---
+
+## 🏗️ System Architecture
+
+```mermaid
+flowchart TD
+    A["Users / Cricket Fans"] --> B["React Frontend"]
+    B --> C["REST API - Express.js"]
+    B <-->|"WebSocket"| D["Real-Time WebSocket Server"]
+    C --> E[("PostgreSQL")]
+    C --> F[("Redis")]
+    C --> G["Gemini AI"]
+    F --> H["AI Commentary Worker"]
+    H --> G
+    H --> F
+    F --> D
+    D --> B
 ```
 
-Edit `server/.env` and provide your own PostgreSQL URL, Redis URL, a long random JWT secret and Gemini key if AI features are required. Never commit `.env`.
+### How It Works
 
-```powershell
-npm ci
-npm test
+1. Users interact with the React frontend.
+2. REST APIs handle authentication, matches, predictions, chat, and match-related requests.
+3. PostgreSQL stores persistent application data.
+4. Redis supports event distribution and asynchronous processing.
+5. WebSockets distribute real-time match events to connected clients.
+6. The AI service generates commentary and match insights, with fallback logic for provider unavailability.
+
+---
+
+## 📂 Project Structure
+
+```text
+Krikbuzz/
+│
+├── client/
+│   ├── public/
+│   └── src/
+│       ├── components/
+│       ├── pages/
+│       ├── config.js
+│       └── ...
+│
+├── server/
+│   ├── src/
+│   │   ├── controllers/
+│   │   ├── routes/
+│   │   ├── services/
+│   │   ├── middleware/
+│   │   └── ...
+│   ├── tests/
+│   └── package.json
+│
+└── README.md
+```
+
+---
+
+## ⚙️ Run Locally
+
+### Prerequisites
+
+- Node.js and npm
+- PostgreSQL
+- Redis
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/MTejeshGoud/Krikbuzz.git
+cd Krikbuzz
+```
+
+### 2. Configure the backend
+
+```bash
+cd server
+npm install
+```
+
+Create a `.env` file using your project's environment configuration.
+
+Configure the required credentials and connection strings, including:
+
+- PostgreSQL connection URL
+- Redis connection URL
+- JWT secret
+- Gemini API key (if using AI features)
+
+Start the backend:
+
+```bash
 npm start
 ```
 
-Apply the SQL migrations in `server/src/migrations` to your PostgreSQL database in numeric order (`001`, `002`, `003`) if they have not already been applied. Start Redis before starting the server.
+### 3. Configure the frontend
 
-### 2. Frontend
+Open another terminal:
 
-In a second terminal:
-
-```powershell
+```bash
 cd client
-Copy-Item .env.example .env
+npm install
 ```
 
-Set `VITE_API_BASE_URL` and `VITE_WS_BASE_URL` in `client/.env` to your backend's HTTP and WebSocket URLs. For local development use `http://localhost:5000` and `ws://localhost:5000/ws`.
+Create a `.env` file:
 
-```powershell
-npm ci
+```env
+VITE_API_BASE_URL=http://localhost:5000
+VITE_WS_BASE_URL=ws://localhost:5000/ws
+```
+
+Start the frontend:
+
+```bash
 npm run dev
 ```
 
-Open `http://localhost:5173`.
+Open:
 
-## Docker Compose
-
-Requires Docker Desktop. From the repository root:
-
-```powershell
-docker compose up --build
+```text
+http://localhost:5173
 ```
 
-The stack exposes the web client at `http://localhost:8080`, API at `http://localhost:5000`, PostgreSQL at `localhost:5432`, and Redis at `localhost:6379`. The database migrations are mounted into the Postgres initialization directory and run automatically only when the database volume is first created. To reset the local demo database (this deletes its data):
+---
 
-```powershell
-docker compose down -v
-docker compose up --build
-```
+## 🌍 Deployment
 
-Change the default local `POSTGRES_PASSWORD` and `JWT_SECRET` before using this stack beyond a disposable local demo.
+| Component | Platform |
+|---|---|
+| Frontend | Vercel |
+| Backend | Render |
+| Database | PostgreSQL |
+| Event Distribution | Redis |
 
-## Tests and production build
+**Production Application:**
 
-```powershell
+https://krikbuzz-five-beta.vercel.app
+
+---
+
+## 🧪 Testing
+
+The backend includes automated tests covering important API and application behavior.
+
+Run the test suite:
+
+```bash
 cd server
 npm test
 ```
 
-```powershell
-cd client
-npm run build
+Run WebSocket load testing:
+
+```bash
+npm run test:load
 ```
 
-The backend test suite uses test-only environment placeholders and does not require production credentials. Database-backed integration behavior still needs a configured test database to be exercised end-to-end.
+Integration tests can be enabled by configuring the required test PostgreSQL and Redis connection URLs.
 
-## Prediction rules
+---
 
-Predictions use zero-based over numbers (`0` means the first over). A user can submit one prediction per match/innings/over before the first delivery of that over. Completed overs are scored against total team runs in the over: exact bucket = 10 points, adjacent bucket = 3 points, otherwise 0. The personal history endpoint is `GET /api/matches/:matchId/my-predictions` and requires a bearer token. Results remain pending until the over has been scored.
+## 🔐 Security Considerations
 
-## Realtime events
+- JWT-based authentication.
+- Protected API routes.
+- Environment-based secret management.
+- Input validation and error handling.
+- Secrets and environment files should never be committed to Git.
 
-The WebSocket endpoint is `/ws?matchId=<id>&since=<sequence>`. It replays missed balls and streams ball, chat and commentary events. The browser match view handles those event types. The chat page also listens for live chat messages.
+---
 
-## PWA, voice and notifications
+## 🎯 Project Goals
 
-The client includes a web app manifest, installable app shell and service worker caching for static shell assets. Ask Krikbuzz supports browser speech recognition where available (Chrome/Edge support varies by platform). Match pages can request browser notification permission and show alerts for incoming deliveries while the page is open or backgrounded. This is **not a fully provisioned remote Web Push service**: server-side push subscription storage, VAPID credentials and a push sender still need to be configured before notifications can be delivered when the app is closed.
+Krikbuzz Live was built to explore and implement real-world backend engineering concepts, including:
 
-## Deployment notes
+- Real-time event-driven architecture.
+- WebSocket communication and fan-out.
+- Relational database design with PostgreSQL.
+- Redis-based messaging and asynchronous workers.
+- REST API development and authentication.
+- AI integration with graceful fallback mechanisms.
+- Full-stack development and cloud deployment.
 
-- Set `CLIENT_URL` on the backend to a comma-separated allowlist of exact frontend origins, for example `https://your-static-site.onrender.com,http://localhost:5173`.
-- Set `VITE_API_BASE_URL` and `VITE_WS_BASE_URL` at frontend build time.
-- Keep database, JWT, Redis and Gemini credentials in the hosting provider's secret environment settings, never in the client bundle or Git.
-- Free hosting services may sleep or expire databases. Export/backup your data and verify provider retention limits.
+---
 
-## Security
+## 👨‍💻 Author
 
-- Do not commit `.env` files, database URLs, JWT secrets, API keys or Redis credentials.
-- If any secret has ever been included in an uploaded archive or shared repository, rotate it immediately.
-- Use HTTPS/WSS in production, a strong unique JWT secret, restricted CORS origins and a managed database with backups.
+**Tejesh Goud**
 
-## Grader-facing demo contract
+B.Tech Computer Science Student | AI/ML & Full-Stack Development Enthusiast
 
-The server creates or recycles a match with `external_id = 'demo'` at startup.
-The stable public routes accept the literal ID, including
-`GET /api/matches/demo/balls`, `GET /api/matches/demo/scorecard`,
-`POST /api/matches/demo/predictions`, `POST /api/matches/demo/chat`,
-`POST /api/matches/demo/ask`, and `POST /api/matches/demo/simulate`.
-WebSocket clients may connect using `/ws?matchId=demo&since=0`; the server
-resolves that alias to the internal PostgreSQL BIGINT key.
+- GitHub: https://github.com/MTejeshGoud
+- Project: https://github.com/MTejeshGoud/Krikbuzz
 
-Prediction submission accepts the contract body
-`{ "innings": 1, "over": 0, "bucket": "0-5" }` and the legacy aliases
-`inningsNumber`, `overNumber`, and `predictedBucket`. User prediction history
-is available at `GET /api/matches/:id/my-predictions`.
+---
 
-Gemini is optional. Moderation, Ask the Match, and ball commentary have
-conservative deterministic fallbacks when the key is missing or the provider
-is unavailable. `GET /api/matches/:id/summary` returns an innings summary and
-three match-data highlights (Gemini-enhanced when configured).
+## ⭐ Support
 
-The service worker caches successfully fetched scorecard, ball-history, and
-summary GET responses so the last viewed match data can be read offline. The
-service worker can display Web Push events, but remote push delivery still
-requires a configured push provider/VAPID sender; ordinary browser
-notifications while the app is open are separate from remote push delivery.
+If you find Krikbuzz Live interesting, consider giving the repository a ⭐ on GitHub!
+
+**Built with ❤️ for cricket fans.**
+
+*Follow every ball. Predict every over. Experience every moment.*
+
+🏏 **Krikbuzz Live — Cricket, In Real Time.**
